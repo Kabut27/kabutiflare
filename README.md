@@ -17,93 +17,109 @@
 ---
 
 ## ✨ Features
-
-| | Feature |
-|---|---|
-| 🌐 | Manage your Cloudflare domains from Telegram |
-| 🛠️ | Add, edit and delete DNS records |
-| 📊 | Traffic analytics |
-| ⚡ | Automatic DNS failover between your VPS nodes |
-| 👑 | Admin panel, user list, ban and broadcast |
-| 🔒 | Optional private mode |
+- Manage Cloudflare domains, DNS records & traffic analytics from Telegram
+- Automatic DNS failover between VPS nodes (HA multi-node)
+- Admin panel, user list, ban, broadcast & optional private mode
 
 ---
 
-## 🆕 1. Kuweka Kwenye VPS Mpya (Fresh Install kutoka GitHub)
+## 🆕 1. Kuweka Kwenye VPS Mpya (Repo ni **Private**)
 
-> **Kama repo ni Private**, tengeneza SSH deploy key kwanza (amri ya `curl` ya public repo haitafanya kazi kwenye Private repo).
-
-### A. Tengeneza Deploy Key (mara moja kwenye VPS mpya)
+### A. Tengeneza SSH Deploy Key kwenye VPS mpya
 ```bash
-apt-get update -y && apt-get install -y git curl
-ssh-keygen -t ed25519 -C "kabutiflare-vps-mpya" -f ~/.ssh/kabutiflare_deploy -N ""
+apt-get update -y
+apt-get install -y git curl openssh-client
+mkdir -p ~/.ssh && chmod 700 ~/.ssh
+
+ssh-keygen -t ed25519 \
+  -C "kabutiflare-vps-mpya" \
+  -f ~/.ssh/kabutiflare_deploy \
+  -N ""
+
 cat ~/.ssh/kabutiflare_deploy.pub
 ```
-Weka public key kwenye: **GitHub → `Kabut27/kabutiflare` → Settings → Deploy keys → Add deploy key** *(tiki Allow write access kama unataka auto-sync)*.
+Nakili mstari wote (`ssh-ed25519 ...`) kisha weka kwenye GitHub:
+1. Fungua: **https://github.com/Kabut27/kabutiflare/settings/keys**
+2. Bonyeza **Add deploy key**
+3. Title: `kabutiflare-vps-mpya`
+4. Paste key kwenye kisanduku cha **Key**
+5. Tiki **Allow write access** *(muhimu kwa auto-sync)*
+6. Bonyeza **Add key**
 
-### B. Clone na deploy kwa amri moja
+### B. Clone na Deploy
 ```bash
+ssh-keyscan github.com >> ~/.ssh/known_hosts
+
 GIT_SSH_COMMAND="ssh -i ~/.ssh/kabutiflare_deploy -o IdentitiesOnly=yes" \
   git clone git@github.com:Kabut27/kabutiflare.git /opt/kabutiflare
+
 cd /opt/kabutiflare
-git config core.sshCommand "ssh -i /root/.ssh/kabutiflare_deploy -o IdentitiesOnly=yes"
+git config core.sshCommand \
+  "ssh -i /root/.ssh/kabutiflare_deploy -o IdentitiesOnly=yes"
+
 sudo bash deploy.sh
 ```
-*(Kama `.env` haipo, `deploy.sh` itafungua `install.sh` na kuuliza `BOT_TOKEN`, `ADMIN_ID`, na Cloudflare failover config, kisha kusakinisha Docker na kuwasha bot.)*
+*(Kama `.env` haipo, `deploy.sh` itafungua `install.sh`, kuuliza `BOT_TOKEN`, `ADMIN_ID`, na Cloudflare failover config, kisha kuwasha Docker.)*
+
+### C. Njia Mbadala: Private Repo kwa HTTPS + Token (bila SSH)
+1. GitHub → **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**.
+2. Chagua repo **`kabutiflare`** pekee → Permissions: **Contents = Read and write**.
+3. Kwenye VPS:
+```bash
+git clone https://github.com/Kabut27/kabutiflare.git /opt/kabutiflare
+# Username: Kabut27
+# Password: <weka token yako>
+cd /opt/kabutiflare && sudo bash deploy.sh
+```
+
+### D. Washa Two-Way GitHub Auto-Sync (kila dakika 2)
+Baada ya hatua B (ukishatiki **Allow write access** kwenye Deploy Key):
+```bash
+cd /opt/kabutiflare
+sudo bash setup_git_sync.sh
+```
 
 ---
 
 ## ♻️ 2. Kuhamia VPS Mpya (Migration)
 
 ```bash
-# 1. Kwenye VPS ya zamani (simamisha kwanza kama unahamisha single-node):
+# 1. VPS ya zamani (simamisha kwanza kwa single-node):
 cd /opt/kabutiflare && docker compose down
-scp -r /opt/kabutiflare/.env /opt/kabutiflare/data root@IP_YA_VPS_MPYA:/opt/kabutiflare/
+scp -r .env data root@IP_YA_VPS_MPYA:/opt/kabutiflare/
 
-# 2. Kwenye VPS mpya (baada ya git clone /opt/kabutiflare):
+# 2. VPS mpya (baada ya git clone /opt/kabutiflare):
 cd /opt/kabutiflare && sudo bash deploy.sh
 ```
-*(Kama unatumia **HA Multi-Node**, usi-stop node ya zamani — badala yake mpe node mpya `NODE_ID` ya kipekee kwenye `.env` na futa `data/node-id`.)*
+*(Kwa **HA Multi-Node**, usi-stop node ya zamani — mpe node mpya `NODE_ID` ya kipekee kwenye `.env` na futa `data/node-id`.)*
 
 ---
 
 ## ⚙️ Configuration (`env.example` → `.env`)
 
-Edit `/opt/kabutiflare/.env`, then run `docker compose restart`.
-
-| 🔑 Variable | 📝 Description |
+| Variable | Description |
 |---|---|
-| `BOT_TOKEN` | 🤖 Telegram bot token (from @BotFather) |
-| `ADMIN_ID` | 👑 Your numeric Telegram ID |
-| `PRIVATE_MODE` | 🔒 `true` = only allowed users |
-| `CF_API_TOKEN` | ☁️ Cloudflare token: **Zone · DNS · Edit** |
-| `CF_ZONE_ID` | 🌍 Zone used for failover |
-| `CONFIG_RECORD_NAME` | 📌 Shared TXT record, e.g. `fail.example.com` |
-| `NODE_ID` | 🖥️ Unique name for each VPS |
-
----
-
-## 🖥️ Multiple Nodes (HA)
-
-- ✅ Keep `BOT_TOKEN`, `ADMIN_ID`, `CF_API_TOKEN`, `CF_ZONE_ID`, `CONFIG_RECORD_NAME` **identical**
-- ✅ Give each node a **unique** `NODE_ID`
-- 👑 One node is elected **leader** and answers Telegram; the others stand by
-- 🔁 If the leader goes down, another node takes over automatically
+| `BOT_TOKEN` | Telegram bot token (from @BotFather) |
+| `ADMIN_ID` | Your numeric Telegram ID |
+| `PRIVATE_MODE` | `true` = only allowed users |
+| `CF_API_TOKEN` | Cloudflare token: **Zone · DNS · Edit** |
+| `CF_ZONE_ID` | Zone used for failover |
+| `CONFIG_RECORD_NAME` | Shared TXT record, e.g. `fail.example.com` |
+| `NODE_ID` | Unique name for each VPS |
 
 ---
 
 ## 🔄 3. Ku-update & Amri za Kila Siku
-
 ```bash
 cd /opt/kabutiflare
-sudo bash deploy.sh              # Vuta GitHub + AST check + build + verify + auto-rollback
-sudo bash deploy.sh --no-pull    # Deploy code iliyopo VPS bila kuvuta GitHub
-docker compose logs -f --tail=50 # Logs za moja kwa moja
-docker compose restart           # Restart bot
-docker compose down              # Stop bot
+sudo bash deploy.sh               # Pull + AST + build + verify + rollback
+sudo bash deploy.sh --no-pull     # Deploy local bila pull
+docker compose logs -f --tail=50  # Logs
+docker compose restart            # Restart
+docker compose down               # Stop
 ```
 
-### Logs za Two-Way GitHub Auto-Sync (kama umeweka timer)
+### Logs za Auto-Sync
 ```bash
 journalctl -u kabutiflare-git-sync.service -n 30 --no-pager
 systemctl status kabutiflare-git-sync.timer
@@ -117,12 +133,3 @@ systemctl disable --now kabutiflare-git-sync.timer 2>/dev/null || true
 cd /opt/kabutiflare && docker compose down --rmi local --volumes --remove-orphans
 rm -rf /opt/kabutiflare
 ```
-
----
-
-## 🩺 Troubleshooting
-- `Leader check failed` → Cloudflare token or zone ID is wrong or incomplete
-- `409 Conflict` → another instance uses the same bot token without HA leader election
-- Check logs: `cd /opt/kabutiflare && docker compose logs --tail 50`
-
-> **Warning:** Never share your `.env` or tokens. If one leaks, regenerate it immediately.
