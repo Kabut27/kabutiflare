@@ -1,0 +1,15 @@
+.env
+.env.*
+!.env.example
+data/
+backups/
+.git/
+__pycache__/
+*.pyc
+*.pyo
+*.db
+*.sqlite
+*.sqlite3
+*.enc
+*.tar.gz
+*.zip
