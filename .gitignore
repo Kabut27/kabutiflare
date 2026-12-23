@@ -1,11 +1,13 @@
 .env
 .env.*
 !.env.example
+users.json
 data/
 backups/
 __pycache__/
 *.pyc
 *.pyo
+*.log
 *.db
 *.db-wal
 *.db-shm
@@ -19,5 +21,7 @@ __pycache__/
 *.zip
 *.bak
 *.bak_*
+.venv/
+venv/
 .pytest_cache/
 .mypy_cache/
